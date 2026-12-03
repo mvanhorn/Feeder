@@ -41,6 +41,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Close
@@ -589,6 +590,12 @@ fun FeedScreen(
     val closeMenuText = stringResource(id = R.string.close_menu)
     val focusRequester = remember { FocusRequester() }
 
+    val screenType =
+        when (isCompactDevice()) {
+            true -> FeedScreenType.FeedList
+            false -> FeedScreenType.FeedGrid
+        }
+
     LaunchedEffect(viewState.searchBarVisible) {
         if (viewState.searchBarVisible) {
             focusRequester.requestFocus()
@@ -669,6 +676,7 @@ fun FeedScreen(
                 ) {
                 }
             } else {
+                FeedScrollToTopAction(screenType, feedListState, feedGridState, viewState.haveVisibleFeedItems)
                 PlainTooltipBox(tooltip = { Text(stringResource(R.string.search_verb)) }) {
                     Box {
                         IconButton(
@@ -1053,12 +1061,6 @@ fun FeedScreen(
             }
         },
     ) { innerModifier ->
-        val screenType =
-            when (isCompactDevice()) {
-                true -> FeedScreenType.FeedList
-                false -> FeedScreenType.FeedGrid
-            }
-
         when (screenType) {
             FeedScreenType.FeedGrid ->
                 FeedGridContent(
@@ -1906,6 +1908,36 @@ val FeedOrTag.isSavedArticles
 
 val FeedOrTag.isNotSavedArticles
     get() = !isSavedArticles
+
+@Composable
+internal fun FeedScrollToTopAction(
+    screenType: FeedScreenType,
+    listState: LazyListState,
+    gridState: LazyStaggeredGridState,
+    haveVisibleFeedItems: Boolean,
+) {
+    val scope = rememberCoroutineScope()
+    val canScrollBackward =
+        when (screenType) {
+            FeedScreenType.FeedList -> listState.canScrollBackward
+            FeedScreenType.FeedGrid -> gridState.canScrollBackward
+        }
+    if (haveVisibleFeedItems && canScrollBackward) {
+        val description = stringResource(R.string.scroll_to_top)
+        PlainTooltipBox(tooltip = { Text(description) }) {
+            IconButton(onClick = {
+                scope.launch {
+                    when (screenType) {
+                        FeedScreenType.FeedList -> listState.animateScrollToItem(0)
+                        FeedScreenType.FeedGrid -> gridState.animateScrollToItem(0)
+                    }
+                }
+            }) {
+                Icon(Icons.Default.ArrowUpward, contentDescription = description)
+            }
+        }
+    }
+}
 
 enum class FeedScreenType {
     FeedGrid,
